@@ -2,6 +2,18 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.1.1 - 2026-07-15
+
+### Security
+
+- Replaced untrusted glob regular-expression construction with a bounded deterministic matcher.
+- Replaced shell command splitting and directory parsing expressions with linear parsers.
+- Added adversarial-length regression coverage for glob and shell inputs.
+
+### Changed
+
+- Grouped routine dependency updates and reserved major upgrades for manual review.
+
 ## 0.1.0 - 2026-07-15
 
 ### Added
