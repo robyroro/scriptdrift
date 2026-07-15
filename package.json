@@ -1,0 +1,57 @@
+{
+  "name": "scriptdrift",
+  "version": "0.1.0",
+  "description": "Detect drift between package-manager commands in Markdown and package.json scripts.",
+  "type": "module",
+  "bin": {
+    "scriptdrift": "dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "npm@11.12.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "scriptdrift": "node dist/bin.js",
+    "test": "npm run build && node --test",
+    "prepack": "npm test"
+  },
+  "keywords": [
+    "documentation",
+    "markdown",
+    "package-json",
+    "npm-scripts",
+    "monorepo",
+    "cli",
+    "ci",
+    "sarif"
+  ],
+  "license": "MIT",
+  "author": "robyroro",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/robyroro/scriptdrift.git"
+  },
+  "bugs": {
+    "url": "https://github.com/robyroro/scriptdrift/issues"
+  },
+  "homepage": "https://github.com/robyroro/scriptdrift#readme",
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

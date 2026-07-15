@@ -1,0 +1,10 @@
+{
+  "include": ["**/*.md"],
+  "exclude": ["test/fixtures/"],
+  "failOn": [
+    "missing-script",
+    "wrong-manager",
+    "missing-directory",
+    "missing-manifest"
+  ]
+}
