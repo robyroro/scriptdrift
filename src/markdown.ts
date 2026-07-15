@@ -158,10 +158,15 @@ function stripPrompt(line: string): { text: string; offset: number } {
   let text = line.slice(whitespace);
   let offset = whitespace;
 
-  const powershellPrompt = /^PS\s+[^>]+>\s*/u.exec(text);
-  if (powershellPrompt) {
-    offset += powershellPrompt[0].length;
-    text = text.slice(powershellPrompt[0].length);
+  const powershellPromptEnd =
+    text.startsWith("PS") && /\s/u.test(text[2] ?? "") ? text.indexOf(">", 3) : -1;
+  if (powershellPromptEnd >= 0) {
+    let commandStart = powershellPromptEnd + 1;
+    while (/\s/u.test(text[commandStart] ?? "")) {
+      commandStart += 1;
+    }
+    offset += commandStart;
+    text = text.slice(commandStart);
   } else if (text.startsWith("$ ") || text.startsWith("> ")) {
     offset += 2;
     text = text.slice(2);
@@ -172,16 +177,87 @@ function stripPrompt(line: string): { text: string; offset: number } {
 
 function shellSegments(line: string): Array<{ text: string; offset: number }> {
   const segments: Array<{ text: string; offset: number }> = [];
-  const separators = /\s*(?:&&|;)\s*/gu;
   let start = 0;
+  let quote: "'" | '"' | null = null;
+  let escaped = false;
 
-  for (const match of line.matchAll(separators)) {
-    if (match.index === undefined) continue;
-    segments.push({ text: line.slice(start, match.index), offset: start });
-    start = match.index + match[0].length;
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (character === "\\" && quote !== "'") {
+      escaped = true;
+      continue;
+    }
+    if (quote !== null) {
+      if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (character === "'" || character === '"') {
+      quote = character;
+      continue;
+    }
+
+    const separatorLength = character === ";" ? 1 : character === "&" && line[index + 1] === "&" ? 2 : 0;
+    if (separatorLength > 0) {
+      segments.push({ text: line.slice(start, index), offset: start });
+      index += separatorLength - 1;
+      start = index + 1;
+    }
   }
   segments.push({ text: line.slice(start), offset: start });
   return segments;
+}
+
+function whitespaceEnd(value: string, start: number): number {
+  let index = start;
+  while (/\s/u.test(value[index] ?? "")) {
+    index += 1;
+  }
+  return index;
+}
+
+function wordEnd(value: string, start: number): number {
+  let index = start;
+  while (index < value.length && !/\s/u.test(value[index] ?? "")) {
+    index += 1;
+  }
+  return index;
+}
+
+function directoryCommand(text: string): { target: string; index: number } | null {
+  const commandEnd = wordEnd(text, 0);
+  const command = text.slice(0, commandEnd).toLowerCase();
+  if (command !== "cd" && command !== "set-location") {
+    return null;
+  }
+
+  let cursor = whitespaceEnd(text, commandEnd);
+  if (command === "set-location") {
+    const optionEnd = wordEnd(text, cursor);
+    if (text.slice(cursor, optionEnd).toLowerCase() === "-path") {
+      cursor = whitespaceEnd(text, optionEnd);
+    }
+  }
+  if (cursor >= text.length) {
+    return null;
+  }
+
+  const quote = text[cursor];
+  if (quote === '"' || quote === "'") {
+    const targetStart = cursor + 1;
+    const targetEnd = text.indexOf(quote, targetStart);
+    return targetEnd < 0
+      ? null
+      : { target: text.slice(targetStart, targetEnd), index: targetStart };
+  }
+
+  const targetEnd = wordEnd(text, cursor);
+  return { target: text.slice(cursor, targetEnd), index: cursor };
 }
 
 function commandActions(
@@ -235,18 +311,14 @@ export function parseShellLine(raw: string, file: string, line: number): ShellAc
     const text = segment.text.trim();
     if (!text) continue;
     const offset = prompted.offset + segment.offset + leading;
-    const directory = /^(?:cd|Set-Location)(?:\s+-Path)?\s+(?:"([^"]+)"|'([^']+)'|([^\s]+))/iu.exec(
-      text,
-    );
-    const target = directory?.[1] ?? directory?.[2] ?? directory?.[3];
-    if (target && directory) {
-      const targetIndex = directory[0].lastIndexOf(target);
+    const directory = directoryCommand(text);
+    if (directory?.target) {
       actions.push({
         kind: "directory",
-        target,
+        target: directory.target,
         file,
         line,
-        column: offset + targetIndex + 1,
+        column: offset + directory.index + 1,
         raw,
       });
       continue;

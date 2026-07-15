@@ -1,6 +1,6 @@
 {
   "name": "scriptdrift",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Detect drift between package-manager commands in Markdown and package.json scripts.",
   "type": "module",
   "bin": {
